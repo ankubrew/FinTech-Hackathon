@@ -1,27 +1,23 @@
 use axum::Json;
-use crate::models::{RawForecast, SettledForecast};
+use std::collections::HashMap;
+use crate::models::{RawForecast, RiskReport};
 use crate::services::clearing::apply_clearing_matrix;
+use crate::services::risk::calculate_risk;
 
-// Endpoint called by the frontend to get processed clearing data
-pub async fn get_cleared_forecast() -> Json<Vec<SettledForecast>> {
-    println!("Fetching raw data from the ML engine...");
-    let raw_data = mock_ml_model_api();
+// Endpoint ACCEPTS a JSON payload, processes clearing, and runs risk & optimization
+pub async fn process_forecast(Json(raw_data): Json<Vec<RawForecast>>) -> Json<RiskReport> {
+    println!("Received raw forecast payload. Processing pipeline...");
     
-    // Process raw data through the clearing matrix business logic
+    // Stage 2: Apply clearing matrix (shift dates)
     let settled_data = apply_clearing_matrix(raw_data);
 
-    Json(settled_data)
-}
+    // Stage 3 & 4: Setup isolated starting balances for the accounts
+    let mut initial_balances = HashMap::new();
+    initial_balances.insert("bnp_paribas".to_string(), 200_000.0);
+    initial_balances.insert("jpmorgan_chase".to_string(), 1_000_000.0);
+    
+    // Run the risk engine with isolated accounts
+    let final_report = calculate_risk(settled_data, initial_balances);
 
-// Mock function simulating the ML API until the real endpoint is ready
-fn mock_ml_model_api() -> Vec<RawForecast> {
-    vec![
-        RawForecast {
-            date: "2026-05-22".to_string(), // Friday
-            account_id: "bnp_paribas".to_string(),
-            currency: "EUR".to_string(),
-            total_inflow: 500_000.0,
-            total_outflow: 0.0,
-        },
-    ]
+    Json(final_report)
 }
