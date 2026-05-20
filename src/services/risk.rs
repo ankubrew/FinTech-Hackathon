@@ -1,9 +1,7 @@
 use std::collections::{BTreeMap, HashMap};
 use crate::models::{DailyBalance, RebalanceRecommendation, RiskAlert, RiskReport, SettledForecast};
 
-// Simulates isolated account balances over time, detects gaps, and optimizes liquidity
 pub fn calculate_risk(forecasts: Vec<SettledForecast>, mut account_balances: HashMap<String, f64>) -> RiskReport {
-    // Group flows by Date, then by Account ID
     let mut daily_flows: BTreeMap<String, HashMap<String, f64>> = BTreeMap::new();
 
     for f in &forecasts {
@@ -16,16 +14,12 @@ pub fn calculate_risk(forecasts: Vec<SettledForecast>, mut account_balances: Has
     let mut alerts = Vec::new();
     let mut recommendations = Vec::new();
 
-    // Iterate through the timeline day by day
     for (date, flows) in daily_flows {
-        
-        // 1. Apply net flows to the specific accounts for this day
         for (account_id, net_flow) in &flows {
             let balance = account_balances.entry(account_id.clone()).or_insert(0.0);
             *balance += net_flow;
         }
 
-        // 2. Snapshot balances and run the Risk Engine
         for (account_id, &balance) in &account_balances {
             balances.push(DailyBalance {
                 date: date.clone(),
@@ -33,7 +27,6 @@ pub fn calculate_risk(forecasts: Vec<SettledForecast>, mut account_balances: Has
                 balance,
             });
 
-            // 3. Trigger alert if an isolated account drops below zero
             if balance < 0.0 {
                 let deficit = balance.abs();
                 alerts.push(RiskAlert {
@@ -43,10 +36,8 @@ pub fn calculate_risk(forecasts: Vec<SettledForecast>, mut account_balances: Has
                     message: "CASH_GAP_DETECTED: Account balance dropped below zero!".to_string(),
                 });
 
-                // STAGE 4: OPTIMIZER (Search for a donor account with surplus liquidity)
                 let mut donor_found = false;
                 for (donor_id, &donor_balance) in &account_balances {
-                    // If another account has enough money to cover the deficit
                     if donor_id != account_id && donor_balance > deficit {
                         recommendations.push(RebalanceRecommendation {
                             from_account: donor_id.clone(),
@@ -56,11 +47,10 @@ pub fn calculate_risk(forecasts: Vec<SettledForecast>, mut account_balances: Has
                             reason: format!("Auto-cover deficit on {}", account_id),
                         });
                         donor_found = true;
-                        break; // Stop searching once we found a donor
+                        break;
                     }
                 }
 
-                // If no account has enough money to save the failing account
                 if !donor_found {
                     alerts.push(RiskAlert {
                         date: date.clone(),
