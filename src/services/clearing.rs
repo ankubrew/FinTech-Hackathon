@@ -23,8 +23,9 @@ pub fn apply_clearing_matrix(raw_data: Vec<RawForecast>) -> Vec<SettledForecast>
             settled_date: settled_date.format("%Y-%m-%d").to_string(),
             account_id: record.account_id,
             currency: record.currency,
-            total_inflow: record.total_inflow,
-            total_outflow: record.total_outflow,
+            // БЕРЕМ НОВЫЕ ПОЛЯ ОТ ML-МОДЕЛИ:
+            total_inflow: record.predicted_inflow,
+            total_outflow: record.predicted_outflow,
         });
     }
     settled_data
